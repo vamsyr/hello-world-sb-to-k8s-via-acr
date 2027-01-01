@@ -1,9 +1,13 @@
+
 pipeline {
     agent any
-    
+
     environment {
-            PATH = "/usr/local/bin:${env.PATH}"
-        }
+        PATH = "/usr/local/bin:${env.PATH}"
+        ACR_LOGIN_SERVER = "mycontainerregstry.azurecr.io"
+        IMAGE_NAME = "hello-world-sb-to-k8s-via-acr"
+        IMAGE_TAG = "latest"
+    }
 
     stages {
         stage('Checkout') {
@@ -17,21 +21,15 @@ pipeline {
                 sh './mvnw clean verify'
             }
         }
-        
-        stage('Check Docker') {
+
+        stage('Build Docker Image') {
             steps {
-        		sh 'docker --version'
-        		sh 'docker info'
-    		}
+                sh '''
+                    docker build --platform linux/amd64 \
+                        -t ${IMAGE_NAME}:${IMAGE_TAG} .
+                '''
+            }
         }
-        
-        stage('Docker build') {
-            steps {
-        		sh 'docker build -t hello-world-sb-to-k8s-via-acr:latest .'
-    		}
-        }
-        
-        
 
         stage('Push Docker Image to ACR') {
             steps {
@@ -42,53 +40,51 @@ pipeline {
                            variable: 'ACR_PASSWORD')
                 ]) {
                     sh '''
-                        echo "$ACR_PASSWORD" | docker login mycontainerregstry.azurecr.io \
+                        echo "$ACR_PASSWORD" | docker login ${ACR_LOGIN_SERVER} \
                             --username "$ACR_USERNAME" \
                             --password-stdin
 
-                        docker tag hello-world-sb-to-k8s-via-acr:latest \
-                            mycontainerregstry.azurecr.io/hello-world-sb-to-k8s-via-acr:latest
+                        docker tag ${IMAGE_NAME}:${IMAGE_TAG} \
+                            ${ACR_LOGIN_SERVER}/${IMAGE_NAME}:${IMAGE_TAG}
 
-                        docker push mycontainerregstry.azurecr.io/hello-world-sb-to-k8s-via-acr:latest
+                        docker push \
+                            ${ACR_LOGIN_SERVER}/${IMAGE_NAME}:${IMAGE_TAG}
 
-                        docker logout mycontainerregstry.azurecr.io
+                        docker logout ${ACR_LOGIN_SERVER}
                     '''
                 }
             }
         }
-        
-        
-	stage('Deploy to AKS') {
-    	steps {
-        withCredentials([
-            file(credentialsId: 'AKS_KUBECONFIG',
-                 variable: 'KUBECONFIG_FILE')
-        ]) {
-            sh '''
-                export KUBECONFIG="$KUBECONFIG_FILE"
 
-                kubectl apply -f k8s/deployment.yaml
-                kubectl apply -f k8s/service.yaml
+        stage('Deploy to AKS') {
+            steps {
+                withCredentials([
+                    file(credentialsId: 'AKS_KUBECONFIG',
+                         variable: 'KUBECONFIG_FILE')
+                ]) {
+                    sh '''
+                        export KUBECONFIG="$KUBECONFIG_FILE"
 
-                kubectl rollout status deployment/hello-world-sb \
-                    --timeout=180s
+                        kubectl apply -f k8s/deployment.yaml
+                        kubectl apply -f k8s/service.yaml
 
-                kubectl get pods
-                kubectl get services
-            '''
+                        kubectl rollout status deployment/hello-world-sb \
+                            --timeout=180s
+
+                        kubectl get pods
+                        kubectl get services
+                    '''
+                }
+            }
         }
-    }
-}
-
-    
     }
 
     post {
         success {
-            echo 'Spring Boot build and tests completed successfully!'
+            echo 'CI/CD pipeline completed successfully!'
         }
         failure {
-            echo 'Build failed. Please check the console output.'
+            echo 'Pipeline failed. Please check the console output.'
         }
     }
 }
