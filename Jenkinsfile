@@ -56,6 +56,30 @@ pipeline {
                 }
             }
         }
+        
+        
+	stage('Deploy to AKS') {
+    	steps {
+        withCredentials([
+            file(credentialsId: 'AKS_KUBECONFIG',
+                 variable: 'KUBECONFIG_FILE')
+        ]) {
+            sh '''
+                export KUBECONFIG="$KUBECONFIG_FILE"
+
+                kubectl apply -f k8s/deployment.yaml
+                kubectl apply -f k8s/service.yaml
+
+                kubectl rollout status deployment/hello-world-sb \
+                    --timeout=180s
+
+                kubectl get pods
+                kubectl get services
+            '''
+        }
+    }
+}
+
     
     }
 

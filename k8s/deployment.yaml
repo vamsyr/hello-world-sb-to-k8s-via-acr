@@ -1,0 +1,28 @@
+
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: hello-world-sb
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: hello-world-sb
+  template:
+    metadata:
+      labels:
+        app: hello-world-sb
+    spec:
+      containers:
+        - name: hello-world-sb
+          image: mycontainerregstry.azurecr.io/hello-world-sb-to-k8s-via-acr:latest
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 8080
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+            limits:
+              cpu: "500m"
+              memory: "512Mi"

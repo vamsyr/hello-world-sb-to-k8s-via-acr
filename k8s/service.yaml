@@ -1,0 +1,13 @@
+
+apiVersion: v1
+kind: Service
+metadata:
+  name: hello-world-sb-service
+spec:
+  type: LoadBalancer
+  selector:
+    app: hello-world-sb
+  ports:
+    - protocol: TCP
+      port: 80
+      targetPort: 8080
