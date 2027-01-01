@@ -2,7 +2,7 @@ pipeline {
     agent any
     
     environment {
-            PATH = "/opt/homebrew/bin:${env.PATH}"
+            PATH = "/usr/local/bin/docker:${env.PATH}"
         }
 
     stages {
