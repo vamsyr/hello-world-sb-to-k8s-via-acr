@@ -24,6 +24,12 @@ pipeline {
         		sh 'docker info'
     		}
         }
+        
+        stage('Docker build') {
+            steps {
+        		sh 'docker build -t hello-world-sb-to-k8s-via-acr:latest .'
+    		}
+        }
     }
 
     post {
